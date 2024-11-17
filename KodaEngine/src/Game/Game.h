@@ -1,0 +1,32 @@
+#pragma once
+
+#include "../ECS/ECS.h"
+#include <SDL.h>
+
+const int FPS = 60;
+const int MILLISECS_PER_FRAME = 1000 / FPS; // 1000 milliseconds / 60 frames per second = 16.6667 milliseconds per frame
+
+class Game {
+	private :
+		bool			_isRunning;
+		SDL_Window*		_window;
+		SDL_Renderer*	_renderer;
+		int				_millisecsPreviousFrame = 0;
+
+		//Registry* registry; // ORIG - replaced raw pointer with smart pointer		
+		std::unique_ptr<Registry> registry;
+
+	public:
+		Game();
+		~Game();
+		void Initialize();
+		void Run();
+		void Setup();
+		void ProcessInput();
+		void Update();
+		void Render();
+		void Destroy();
+
+		int _windowWidth;
+		int _windowHeight;
+}; 
