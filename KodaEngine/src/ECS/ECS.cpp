@@ -8,6 +8,10 @@ int Entity::GetId() const {
 	return id;
 }
 
+void Entity::Kill() {
+	registry->KillEntity(*this);
+}
+
 void System::AddEntityToSystem(Entity entity) {
 	entities.push_back(entity);
 }
@@ -26,6 +30,14 @@ void Registry::AddEntityToSystems(Entity entity) {
 		{
 			system.second->AddEntityToSystem(entity);
 		}
+	}
+}
+
+void Registry::RemoveEntityFromSystems(Entity entity) {
+	// Loop through all systems in unordered map and remove the entity from the system list of entities
+	for (auto system: systems)
+	{
+		system.second->RemoveEntityFromSystem(entity);
 	}
 }
 
@@ -51,25 +63,40 @@ const Signature& System::GetComponentSignature() const {
 Entity Registry::CreateEntity() {
 	int entityId;
 
-	entityId = numEntities++;
+	if (freeIds.empty())
+	{
+		// If there are no free ids waiting to be reused, then assign a new id
+		entityId = numEntities++;
+		// Make sure the entityComponentSignatures vector can accomodate the new entity
+		if (entityId >= entityComponentSignatures.size())
+		{
+			entityComponentSignatures.resize(entityId + 1);
+		}
+	}	
+	else
+	{
+		// If there are free ids waiting to be reused, then reuse an id from the front of the list
+		entityId = freeIds.front();
+		// Remove the id from the front of the list of free ids
+		freeIds.pop_front();
+	}
 
+	// Create the new entity object and set the registry pointer
 	Entity entity(entityId);
 	entity.registry = this;
-	entitiesToBeAdded.insert(entity);
-
-	// Make sure the entityComponentSignatures vector can accomodate the new entity
-	if (entityId >= entityComponentSignatures.size())
-	{
-		entityComponentSignatures.resize(entityId + 1);
-	}
+	entitiesToBeAdded.insert(entity);	
 
 	Logger::Log("Entity created with ID: " + std::to_string(entityId));
 
 	return entity;
 }
 
-void Registry::Update() {
-	// TODO: Add the entities that are waiting to be created to the active Systems	
+void Registry::KillEntity(Entity entity) {
+	// Add the entity to the temporay list of entities to be removed
+	entitiesToBeKilled.insert(entity);
+}
+
+void Registry::Update() {	
 	// Add the entities that are waiting to be created to the active Systems
 	for (auto entity: entitiesToBeAdded)
 	{
@@ -77,5 +104,16 @@ void Registry::Update() {
 	}
 	entitiesToBeAdded.clear();
 
-	// TODO: Remove the entities that are waiting to be killed from the active Systems
+	// Remove the entities that are waiting to be killed from the active Systems
+	for (auto entity: entitiesToBeKilled)
+	{
+		RemoveEntityFromSystems(entity);
+
+		// Clear all the component signatures for this entity that was just removed
+		entityComponentSignatures[entity.GetId()].reset();
+
+		// Make the entity id available to be reused
+		freeIds.push_back(entity.GetId());
+	}
+	entitiesToBeKilled.clear();
 }

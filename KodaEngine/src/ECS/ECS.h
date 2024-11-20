@@ -6,6 +6,7 @@
 #include <typeindex>
 #include <set>
 #include <memory>
+#include <deque>
 
 const unsigned int MAX_COMPONENTS = 32;
 
@@ -40,6 +41,7 @@ class Entity {
 	public:
 		Entity(int id) : id(id) {};
 		Entity(const Entity& entity) = default;
+		void Kill();
 		int GetId() const;
 
 		Entity& operator =(const Entity& other) = default;
@@ -126,6 +128,7 @@ class Registry {
 		// Temporary storage for entities that are to be added or killed during each Registry Update()
 		std::set<Entity> entitiesToBeAdded;		// Entities awaiting creation in the next Registry Update()
 		std::set<Entity> entitiesToBeKilled;	// Entities awaiting destruction in the next Registry Update()
+		std::deque<int> freeIds;				// List of free entity IDs that were previously removed
 
 		// Vector of component pools.
 		// Each pool contains all the data for a certain component type:
@@ -149,7 +152,7 @@ class Registry {
 		// Entity Management 
 		void Update();
 		Entity CreateEntity();		
-		//void KillEntity(Entity entity);		
+		void KillEntity(Entity entity);		
 
 		// Component Management
 		template <typename TComponent, typename ...TArgs> void AddComponent(Entity entity, TArgs&& ...args);
@@ -162,9 +165,12 @@ class Registry {
 		template <typename TSystem> void RemoveSystem();
 		template <typename TSystem> bool HasSystem() const;
 		template <typename TSystem> TSystem& GetSystem() const;
+
+		// Add and remove entities from systems:
 		// Checks the component signature of a certain entity and add the entity to the systems
-		// that are interested in that entity
+		// that are interested in that entity.		
 		void AddEntityToSystems(Entity entity);
+		void RemoveEntityFromSystems(Entity entity);
 };
 
 template <typename TComponent>
