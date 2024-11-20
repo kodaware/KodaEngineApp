@@ -4,16 +4,24 @@
 #include "../Components/TransformComponent.h"
 #include "../Components/RigidBodyComponent.h"
 #include "../Components/SpriteComponent.h"
+#include "../Components/AnimationComponent.h"
+#include "../Components/BoxColliderComponent.h"
 #include "../Systems/MovementSystem.h"
 #include "../Systems/RenderSystem.h"
+#include "../Systems/AnimationSystem.h"
+#include "../Systems/CollisionSystem.h"
+#include "../Systems/RenderColliderSystem.h"
 #include <SDL.h>
 #include <SDL_image.h>
 #include <glm/glm.hpp>
 #include <iostream>
+#include <fstream>
 
 Game::Game() {
 	_isRunning = false;	
+	_isDebug = false;
 	registry = std::make_unique<Registry>(); // registry = new Registry(); - replaced with smart pointer
+	assetManager = std::make_unique<AssetManager>(); 
 	Logger::Log("Game constructor called!");
 }
 
@@ -88,6 +96,11 @@ void Game::ProcessInput() {
 				{
 					_isRunning = false;
 				}
+				// Debug mode				
+				if (sdlEvent.key.keysym.sym == SDLK_d)
+				{
+					_isDebug = !_isDebug;
+				}
 				break;
 			default:
 				break;
@@ -96,26 +109,83 @@ void Game::ProcessInput() {
 
 }
 
-void Game::Setup() {
-	// Initialize game objects...
-	
+void Game::LoadLevel(int level) {
 	// Add the systems that need to be processed in our game
 	registry->AddSystem<MovementSystem>();
 	registry->AddSystem<RenderSystem>();
-	
+	registry->AddSystem<AnimationSystem>();
+	registry->AddSystem<CollisionSystem>();
+	registry->AddSystem<RenderColliderSystem>();
+
+	// Add assets to the asset store
+	assetManager->AddTexture(_renderer, "tank-image", "./assets/images/tank-panther-right.png");
+	assetManager->AddTexture(_renderer, "truck-image", "./assets/images/truck-ford-right.png");
+	assetManager->AddTexture(_renderer, "heli-image", "./assets/images/chopper.png");
+	assetManager->AddTexture(_renderer, "radar-image", "./assets/images/radar.png");
+	assetManager->AddTexture(_renderer, "tilemap-image", "./assets/tilemaps/jungle.png");
+
+	// Load the tilemap
+	int tileSize = 32;
+	double tileScale = 2.0;
+	int mapNumCols = 25;
+	int mapNumRows = 20;
+	// Open the file
+	std::fstream mapFile;
+	mapFile.open("./assets/tilemaps/jungle.map");
+	// Loop through the file rows and columns to create the tilemap
+	// Goto the next row
+	for (int y = 0; y < mapNumRows; y++)
+	{
+		// Goto the next column in the row
+		for (int x = 0; x < mapNumCols; x++)
+		{
+			// move to the next character in the file
+			char ch;
+			mapFile.get(ch);
+			// read the first digit of the character
+			int srcRectY = std::atoi(&ch) * tileSize;
+			mapFile.get(ch);
+			// read the second digit of the character
+			int srcRectX = std::atoi(&ch) * tileSize;
+			// skips the comma between the two numbers
+			mapFile.ignore(); 
+
+			// For each tile read, create a new entity and add the necessary components
+			Entity tile = registry->CreateEntity();
+			tile.AddComponent<TransformComponent>(glm::vec2(x * tileScale * tileSize, y * tileScale * tileSize), glm::vec2(tileScale, tileScale), 0.0);
+			tile.AddComponent<SpriteComponent>("tilemap-image", tileSize, tileSize, 0, srcRectX, srcRectY);
+		}
+	}
+	mapFile.close();
+
 	// Create entities and add components to them
+	Entity heli = registry->CreateEntity();
+	heli.AddComponent<TransformComponent>(glm::vec2(100.0, 100.0), glm::vec2(1.0, 1.0), 0.0);
+	heli.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
+	heli.AddComponent<SpriteComponent>("heli-image", 32, 32, 1);
+	heli.AddComponent<AnimationComponent>(2, 10, true);
+
+	Entity radar = registry->CreateEntity();
+	radar.AddComponent<TransformComponent>(glm::vec2(_windowWidth - 74, 10.0), glm::vec2(1.0, 1.0), 0.0);
+	radar.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
+	radar.AddComponent<SpriteComponent>("radar-image", 64, 64, 2);
+	radar.AddComponent<AnimationComponent>(8, 5, true);
+
 	Entity tank = registry->CreateEntity();
-	tank.AddComponent<TransformComponent>(glm::vec2(10.0, 30.0), glm::vec2(1.0, 1.0), 0.0);
-	tank.AddComponent<RigidBodyComponent>(glm::vec2(40.0, 0.0));
-	tank.AddComponent<SpriteComponent>(10,10);
+	tank.AddComponent<TransformComponent>(glm::vec2(200.0, 10.0), glm::vec2(1.0, 1.0), 0.0);
+	tank.AddComponent<RigidBodyComponent>(glm::vec2(-30.0, 0.0));
+	tank.AddComponent<SpriteComponent>("tank-image", 32, 32, 2);
+	tank.AddComponent<BoxColliderComponent>(32, 32);
 
 	Entity truck = registry->CreateEntity();
-	truck.AddComponent<TransformComponent>(glm::vec2(50.0, 100.0), glm::vec2(1.0, 1.0), 0.0);
-	truck.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 50.0));
-	truck.AddComponent<SpriteComponent>(10, 50);
+	truck.AddComponent<TransformComponent>(glm::vec2(10.0, 10.0), glm::vec2(1.0, 1.0), 0.0);
+	truck.AddComponent<RigidBodyComponent>(glm::vec2(20.0, 0.0));
+	truck.AddComponent<SpriteComponent>("truck-image", 32, 32, 1);
+	truck.AddComponent<BoxColliderComponent>(32, 32);
+}
 
-	// Remove a component from an entity
-	//tank.RemoveComponent<TransformComponent>();
+void Game::Setup() {
+	LoadLevel(1);
 }
 
 void Game::Update() {
@@ -141,6 +211,8 @@ void Game::Update() {
 
 	// Invoke all the systems that need to update
 	registry->GetSystem<MovementSystem>().Update(deltaTime);
+	registry->GetSystem<AnimationSystem>().Update();
+	registry->GetSystem<CollisionSystem>().Update();
 
 	// Update the registry to process the entities that are waiting to be created/deleted
 	registry->Update();
@@ -151,7 +223,11 @@ void Game::Render() {
 	SDL_RenderClear(_renderer); // clears the screen
 
 	// Invoke all the systems that need to update
-	registry->GetSystem<RenderSystem>().Update(_renderer);
+	registry->GetSystem<RenderSystem>().Update(_renderer, assetManager);
+	if (_isDebug)
+	{
+		registry->GetSystem<RenderColliderSystem>().Update(_renderer);
+	}
 
 	// TODO: Render all game objects...
 	
@@ -159,24 +235,6 @@ void Game::Render() {
 	/*SDL_SetRenderDrawColor(_renderer, 255, 255, 255, 255);
 	SDL_Rect player = { 10, 10, 20, 20 };
 	SDL_RenderFillRect(_renderer, &player);*/
-
-	// Draw PNG texture
-	
-	// REMOVE
-	////IMG_LoadTexture(_renderer, "assets/images/tank.png");
-	//SDL_Surface* surface = IMG_Load("./assets/images/tank-tiger-right.png");
-	//SDL_Texture* texture = SDL_CreateTextureFromSurface(_renderer, surface);
-	//SDL_FreeSurface(surface); // free the surface up, because we don't need it anymore since we have the texture that we want to render
-	//SDL_Rect dstRect = { 
-	//	static_cast<int>(playerPosition.x), 
-	//	static_cast<int>(playerPosition.y),
-	//	32, 
-	//	32 
-	//};
-	//SDL_RenderCopy(_renderer, texture, NULL, &dstRect); // render the texture to the screen
-	//SDL_DestroyTexture(texture); // free the texture up, because we don't need it anymore since we have rendered it to the screen
-
-	// TODO: Render game objects...
 
 	SDL_RenderPresent(_renderer);  // paints window with the color set by SDL_SetRenderDrawColor by swapping the front buffer and back buffer (aka double-buffering)
 }

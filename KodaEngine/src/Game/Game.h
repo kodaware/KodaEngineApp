@@ -2,6 +2,7 @@
 
 #include "../ECS/ECS.h"
 #include <SDL.h>
+#include "../AssetManager/AssetManager.h"
 
 const int FPS = 60;
 const int MILLISECS_PER_FRAME = 1000 / FPS; // 1000 milliseconds / 60 frames per second = 16.6667 milliseconds per frame
@@ -9,12 +10,14 @@ const int MILLISECS_PER_FRAME = 1000 / FPS; // 1000 milliseconds / 60 frames per
 class Game {
 	private :
 		bool			_isRunning;
+		bool 			_isDebug;
 		SDL_Window*		_window;
 		SDL_Renderer*	_renderer;
 		int				_millisecsPreviousFrame = 0;
 
 		//Registry* registry; // ORIG - replaced raw pointer with smart pointer		
 		std::unique_ptr<Registry> registry;
+		std::unique_ptr<AssetManager> assetManager;
 
 	public:
 		Game();
@@ -22,6 +25,7 @@ class Game {
 		void Initialize();
 		void Run();
 		void Setup();
+		void LoadLevel(int level);
 		void ProcessInput();
 		void Update();
 		void Render();

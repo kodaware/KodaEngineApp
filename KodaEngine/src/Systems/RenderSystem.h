@@ -4,7 +4,9 @@
 #include "../Components/TransformComponent.h"
 #include "../Components/RigidBodyComponent.h"
 #include "../Components/SpriteComponent.h"
+#include "../AssetManager/AssetManager.h"
 #include <SDL.h>
+#include <algorithm>
 
 class RenderSystem : public System
 {
@@ -14,22 +16,51 @@ public:
 		RequireComponent<SpriteComponent>();
 	};
 
-	void Update(SDL_Renderer* renderer) {
-		// Loop through all the entities that this system is interested in
-		for (auto entity : GetSystemEntities()) {
-			// Update entity position based on its velocity every frame of the game loop
-			const auto transform = entity.GetComponent<TransformComponent>();
-			const auto sprite = entity.GetComponent<SpriteComponent>();
+	void Update(SDL_Renderer* renderer, std::unique_ptr<AssetManager>& assetManager) {
+		// Create a vector with both Sprite and Transform component of all entities
+		struct RenderableEntity {
+			TransformComponent transformComponent;
+			SpriteComponent spriteComponent;
+		};
+		std::vector<RenderableEntity> renderableEntities;
+		for (auto entity: GetSystemEntities())
+		{
+			RenderableEntity renderableEntity;
+			renderableEntity.spriteComponent = entity.GetComponent<SpriteComponent>();
+			renderableEntity.transformComponent = entity.GetComponent<TransformComponent>();	
+			renderableEntities.emplace_back(renderableEntity);
+		}
 
-			// Draw a rectangle
-			SDL_Rect objRect = {
+		// Sort the vector by the z-index value
+		sort(renderableEntities.begin(), renderableEntities.end(), [](const RenderableEntity& a, const RenderableEntity& b) {
+			return a.spriteComponent.zIndex < b.spriteComponent.zIndex;
+		});
+
+		// Loop through all the entities that this system is interested in
+		for (auto entity : renderableEntities) {
+			// Update entity position based on its velocity every frame of the game loop
+			const auto transform = entity.transformComponent;
+			const auto sprite = entity.spriteComponent;
+
+			// Set the source rectangle of the original sprite texture
+			SDL_Rect srcRect = sprite.srcRect;
+
+			// Set the destination rectangle with the x,y position to be rendered
+			SDL_Rect dstRect = {
 				static_cast<int>(transform.position.x),
 				static_cast<int>(transform.position.y),
-				sprite.width,
-				sprite.height
+				static_cast<int>(sprite.width * transform.scale.x),
+				static_cast<int>(sprite.height * transform.scale.y)
 			};
-			SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-			SDL_RenderFillRect(renderer, &objRect);
+
+			SDL_RenderCopyEx(
+				renderer,
+				assetManager->GetTexture(sprite.assetId),
+				&srcRect,
+				&dstRect,
+				transform.rotation,
+				NULL,
+				SDL_FLIP_NONE);
 		}
 	};
 };
