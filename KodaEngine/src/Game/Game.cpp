@@ -6,11 +6,14 @@
 #include "../Components/SpriteComponent.h"
 #include "../Components/AnimationComponent.h"
 #include "../Components/BoxColliderComponent.h"
+#include "../Components/KeyboardControlledComponent.h"
 #include "../Systems/MovementSystem.h"
 #include "../Systems/RenderSystem.h"
 #include "../Systems/AnimationSystem.h"
 #include "../Systems/CollisionSystem.h"
 #include "../Systems/RenderColliderSystem.h"
+#include "../Systems/DamageSystem.h"
+#include "../Systems/KeyboardControlSystem.h"
 #include <SDL.h>
 #include <SDL_image.h>
 #include <glm/glm.hpp>
@@ -22,6 +25,7 @@ Game::Game() {
 	_isDebug = false;
 	registry = std::make_unique<Registry>(); // registry = new Registry(); - replaced with smart pointer
 	assetManager = std::make_unique<AssetManager>(); 
+	eventBus = std::make_unique<EventBus>();
 	Logger::Log("Game constructor called!");
 }
 
@@ -101,8 +105,8 @@ void Game::ProcessInput() {
 				{
 					_isDebug = !_isDebug;
 				}
-				break;
-			default:
+				// Emit a KeyPressedEvent
+				eventBus->EmitEvent<KeyPressedEvent>(sdlEvent.key.keysym.sym);
 				break;
 		}
 	}; 
@@ -116,11 +120,13 @@ void Game::LoadLevel(int level) {
 	registry->AddSystem<AnimationSystem>();
 	registry->AddSystem<CollisionSystem>();
 	registry->AddSystem<RenderColliderSystem>();
+	registry->AddSystem<DamageSystem>();
+	registry->AddSystem<KeyboardControlSystem>();
 
 	// Add assets to the asset store
 	assetManager->AddTexture(_renderer, "tank-image", "./assets/images/tank-panther-right.png");
 	assetManager->AddTexture(_renderer, "truck-image", "./assets/images/truck-ford-right.png");
-	assetManager->AddTexture(_renderer, "heli-image", "./assets/images/chopper.png");
+	assetManager->AddTexture(_renderer, "heli-image", "./assets/images/chopper-spritesheet.png");
 	assetManager->AddTexture(_renderer, "radar-image", "./assets/images/radar.png");
 	assetManager->AddTexture(_renderer, "tilemap-image", "./assets/tilemaps/jungle.png");
 
@@ -164,6 +170,7 @@ void Game::LoadLevel(int level) {
 	heli.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
 	heli.AddComponent<SpriteComponent>("heli-image", 32, 32, 1);
 	heli.AddComponent<AnimationComponent>(2, 10, true);
+	heli.AddComponent<KeyboardControlledComponent>(glm::vec2(0, -20), glm::vec2(20, 0), glm::vec2(0, 20), glm::vec2(-20, 0));
 
 	Entity radar = registry->CreateEntity();
 	radar.AddComponent<TransformComponent>(glm::vec2(_windowWidth - 74, 10.0), glm::vec2(1.0, 1.0), 0.0);
@@ -172,7 +179,7 @@ void Game::LoadLevel(int level) {
 	radar.AddComponent<AnimationComponent>(8, 5, true);
 
 	Entity tank = registry->CreateEntity();
-	tank.AddComponent<TransformComponent>(glm::vec2(200.0, 10.0), glm::vec2(1.0, 1.0), 0.0);
+	tank.AddComponent<TransformComponent>(glm::vec2(400.0, 10.0), glm::vec2(1.0, 1.0), 0.0);
 	tank.AddComponent<RigidBodyComponent>(glm::vec2(-30.0, 0.0));
 	tank.AddComponent<SpriteComponent>("tank-image", 32, 32, 2);
 	tank.AddComponent<BoxColliderComponent>(32, 32);
@@ -190,8 +197,7 @@ void Game::Setup() {
 
 void Game::Update() {
 	// TODO: 1 - (Inefficient Way) If we are too fast (compare current time with previous one), waste some time until we reach the MILLISECS_PER_FRAME mark
-	//while(!SDL_TICKS_PASSED(SDL_GetTicks(), _millisecsPreviousFrame + MILLISECS_PER_FRAME));
-	
+	//while(!SDL_TICKS_PASSED(SDL_GetTicks(), _millisecsPreviousFrame + MILLISECS_PER_FRAME));	
 	// 2 - (More Efficient Way) Caps frame rate
 	int timeToWait = MILLISECS_PER_FRAME - (SDL_GetTicks() - _millisecsPreviousFrame);
 	if (timeToWait > 0 && timeToWait <= MILLISECS_PER_FRAME)
@@ -205,17 +211,20 @@ void Game::Update() {
 	// Store "previous" frame time
 	_millisecsPreviousFrame = SDL_GetTicks();
 
-	// TODO: Update game objects...
-	/*playerPosition.x += playerVelocity.x * deltaTime;
-	playerPosition.y += playerVelocity.y * deltaTime;*/
+	// Reset all event handlers for the current frame
+	eventBus->Reset();
+
+	// Perform the subscription of the events for all systems
+	registry->GetSystem<DamageSystem>().SubscribeToEvents(eventBus);
+	registry->GetSystem<KeyboardControlSystem>().SubscribeToEvents(eventBus);
+
+	// Update the registry to process the entities that are waiting to be created/deleted
+	registry->Update();
 
 	// Invoke all the systems that need to update
 	registry->GetSystem<MovementSystem>().Update(deltaTime);
 	registry->GetSystem<AnimationSystem>().Update();
-	registry->GetSystem<CollisionSystem>().Update();
-
-	// Update the registry to process the entities that are waiting to be created/deleted
-	registry->Update();
+	registry->GetSystem<CollisionSystem>().Update(eventBus);
 }
 
 void Game::Render() {

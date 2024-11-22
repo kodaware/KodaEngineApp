@@ -1,8 +1,10 @@
 #pragma once
 
 #include "../ECS/ECS.h"
+#include "../EventBus/Event.h"
 #include "../Components/BoxColliderComponent.h"
 #include "../Components/TransformComponent.h"
+#include "../Events/CollisionEvent.h"
 
 class CollisionSystem : public System
 {
@@ -12,7 +14,7 @@ public:
 		RequireComponent<BoxColliderComponent>();
 	};
 
-	void Update() {		
+	void Update(std::unique_ptr<EventBus>& eventBus) {		
 		auto entities = GetSystemEntities();
 		// Loop through all entities that the system is interested in
 		for (auto i = entities.begin(); i != entities.end(); i++)
@@ -51,7 +53,8 @@ public:
 				{
 					Logger::Log("Entity " + std::to_string(a.GetId()) + " is colliding with entity " + std::to_string(b.GetId()));
 
-					
+					// Create a collision event and send it to the event bus
+					eventBus->EmitEvent<CollisionEvent>(a, b);
 				}
 			}
 		}
