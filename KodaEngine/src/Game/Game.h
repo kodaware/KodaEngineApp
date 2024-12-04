@@ -12,9 +12,10 @@ class Game {
 	private :
 		bool			_isRunning;
 		bool 			_isDebug;
-		SDL_Window*		_window;
-		SDL_Renderer*	_renderer;
 		int				_millisecsPreviousFrame = 0;
+		SDL_Window*		_window;
+		SDL_Renderer*	_renderer;		
+		SDL_Rect		camera;
 
 		//Registry* registry; // ORIG - replaced raw pointer with smart pointer		
 		std::unique_ptr<Registry> registry;
@@ -33,6 +34,8 @@ class Game {
 		void Render();
 		void Destroy();
 
-		int _windowWidth;
-		int _windowHeight;
+		static int _windowWidth;
+		static int _windowHeight;
+		static int mapWidth;
+		static int mapHeight;
 }; 

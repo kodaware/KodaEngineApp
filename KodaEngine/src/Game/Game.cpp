@@ -7,18 +7,29 @@
 #include "../Components/AnimationComponent.h"
 #include "../Components/BoxColliderComponent.h"
 #include "../Components/KeyboardControlledComponent.h"
+#include "../Components/CameraFollowComponent.h"
+#include "../Components/ProjectileEmitterComponent.h"
+#include "../Components/HealthComponent.h"
 #include "../Systems/MovementSystem.h"
 #include "../Systems/RenderSystem.h"
 #include "../Systems/AnimationSystem.h"
 #include "../Systems/CollisionSystem.h"
 #include "../Systems/RenderColliderSystem.h"
 #include "../Systems/DamageSystem.h"
+#include "../Systems/ProjectileEmitSystem.h"
 #include "../Systems/KeyboardControlSystem.h"
+#include "../Systems/CameraMovementSystem.h"
+#include "../Systems/ProjectileLifecycleSystem.h"
 #include <SDL.h>
 #include <SDL_image.h>
 #include <glm/glm.hpp>
 #include <iostream>
 #include <fstream>
+
+int Game::_windowWidth;
+int Game::_windowHeight;
+int Game::mapWidth;
+int Game::mapHeight;
 
 Game::Game() {
 	_isRunning = false;	
@@ -71,6 +82,12 @@ void Game::Initialize() {
 	SDL_SetWindowFullscreen(_window, SDL_WINDOW_FULLSCREEN);
 	//SDL_SetWindowFullscreen(_window, SDL_WINDOW_FULLSCREEN_DESKTOP);
 
+	// Initialize the camera view with the entire screen area
+	camera.x = 0;
+	camera.y = 0;
+	camera.w = _windowWidth;
+	camera.h = _windowHeight;
+
 	_isRunning = true;
 }
 
@@ -122,6 +139,9 @@ void Game::LoadLevel(int level) {
 	registry->AddSystem<RenderColliderSystem>();
 	registry->AddSystem<DamageSystem>();
 	registry->AddSystem<KeyboardControlSystem>();
+	registry->AddSystem<CameraMovementSystem>();
+	registry->AddSystem<ProjectileEmitSystem>();
+	registry->AddSystem<ProjectileLifecycleSystem>();
 
 	// Add assets to the asset store
 	assetManager->AddTexture(_renderer, "tank-image", "./assets/images/tank-panther-right.png");
@@ -129,6 +149,7 @@ void Game::LoadLevel(int level) {
 	assetManager->AddTexture(_renderer, "heli-image", "./assets/images/chopper-spritesheet.png");
 	assetManager->AddTexture(_renderer, "radar-image", "./assets/images/radar.png");
 	assetManager->AddTexture(_renderer, "tilemap-image", "./assets/tilemaps/jungle.png");
+	assetManager->AddTexture(_renderer, "bullet-image", "./assets/images/bullet.png");
 
 	// Load the tilemap
 	int tileSize = 32;
@@ -159,10 +180,14 @@ void Game::LoadLevel(int level) {
 			// For each tile read, create a new entity and add the necessary components
 			Entity tile = registry->CreateEntity();
 			tile.AddComponent<TransformComponent>(glm::vec2(x * tileScale * tileSize, y * tileScale * tileSize), glm::vec2(tileScale, tileScale), 0.0);
-			tile.AddComponent<SpriteComponent>("tilemap-image", tileSize, tileSize, 0, srcRectX, srcRectY);
+			tile.AddComponent<SpriteComponent>("tilemap-image", tileSize, tileSize, 0, false, srcRectX, srcRectY);
 		}
 	}
 	mapFile.close();
+
+	// Set the map width and height
+	mapWidth = mapNumCols * tileSize * tileScale;
+	mapHeight = mapNumRows * tileSize * tileScale;
 
 	// Create entities and add components to them
 	Entity heli = registry->CreateEntity();
@@ -170,25 +195,32 @@ void Game::LoadLevel(int level) {
 	heli.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
 	heli.AddComponent<SpriteComponent>("heli-image", 32, 32, 1);
 	heli.AddComponent<AnimationComponent>(2, 10, true);
-	heli.AddComponent<KeyboardControlledComponent>(glm::vec2(0, -20), glm::vec2(20, 0), glm::vec2(0, 20), glm::vec2(-20, 0));
+	heli.AddComponent<KeyboardControlledComponent>(glm::vec2(0, -80), glm::vec2(80, 0), glm::vec2(0, 80), glm::vec2(-80, 0));
+	heli.AddComponent<CameraFollowComponent>();
+	heli.AddComponent<HealthComponent>(100);
+	heli.AddComponent<ProjectileEmitterComponent>(glm::vec2(150.0, 150.0), 0, 10000, 0, true);
 
 	Entity radar = registry->CreateEntity();
 	radar.AddComponent<TransformComponent>(glm::vec2(_windowWidth - 74, 10.0), glm::vec2(1.0, 1.0), 0.0);
 	radar.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
-	radar.AddComponent<SpriteComponent>("radar-image", 64, 64, 2);
+	radar.AddComponent<SpriteComponent>("radar-image", 64, 64, 2, true);
 	radar.AddComponent<AnimationComponent>(8, 5, true);
 
 	Entity tank = registry->CreateEntity();
 	tank.AddComponent<TransformComponent>(glm::vec2(400.0, 10.0), glm::vec2(1.0, 1.0), 0.0);
-	tank.AddComponent<RigidBodyComponent>(glm::vec2(-30.0, 0.0));
+	tank.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
 	tank.AddComponent<SpriteComponent>("tank-image", 32, 32, 2);
 	tank.AddComponent<BoxColliderComponent>(32, 32);
+	tank.AddComponent<ProjectileEmitterComponent>(glm::vec2(100.0, 0.0), 5000, 3000, 0, false);
+	tank.AddComponent<HealthComponent>(100);
 
 	Entity truck = registry->CreateEntity();
 	truck.AddComponent<TransformComponent>(glm::vec2(10.0, 10.0), glm::vec2(1.0, 1.0), 0.0);
-	truck.AddComponent<RigidBodyComponent>(glm::vec2(20.0, 0.0));
+	truck.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
 	truck.AddComponent<SpriteComponent>("truck-image", 32, 32, 1);
-	truck.AddComponent<BoxColliderComponent>(32, 32);	
+	truck.AddComponent<BoxColliderComponent>(32, 32);
+	truck.AddComponent<ProjectileEmitterComponent>(glm::vec2(0.0, 100.0), 2000, 5000, 0, false);
+	truck.AddComponent<HealthComponent>(100);
 }
 
 void Game::Setup() {
@@ -217,14 +249,18 @@ void Game::Update() {
 	// Perform the subscription of the events for all systems
 	registry->GetSystem<DamageSystem>().SubscribeToEvents(eventBus);
 	registry->GetSystem<KeyboardControlSystem>().SubscribeToEvents(eventBus);
+	registry->GetSystem<ProjectileEmitSystem>().SubscribeToEvents(eventBus);
 
 	// Update the registry to process the entities that are waiting to be created/deleted
 	registry->Update();
 
-	// Invoke all the systems that need to update
+	// Invoke all the systems that need to update every frame
 	registry->GetSystem<MovementSystem>().Update(deltaTime);
 	registry->GetSystem<AnimationSystem>().Update();
 	registry->GetSystem<CollisionSystem>().Update(eventBus);
+	registry->GetSystem<ProjectileEmitSystem>().Update(registry);
+	registry->GetSystem<CameraMovementSystem>().Update(camera);
+	registry->GetSystem<ProjectileLifecycleSystem>().Update();
 }
 
 void Game::Render() {
@@ -232,10 +268,10 @@ void Game::Render() {
 	SDL_RenderClear(_renderer); // clears the screen
 
 	// Invoke all the systems that need to update
-	registry->GetSystem<RenderSystem>().Update(_renderer, assetManager);
+	registry->GetSystem<RenderSystem>().Update(_renderer, assetManager, camera);
 	if (_isDebug)
 	{
-		registry->GetSystem<RenderColliderSystem>().Update(_renderer);
+		registry->GetSystem<RenderColliderSystem>().Update(_renderer, camera);
 	}
 
 	// TODO: Render all game objects...
