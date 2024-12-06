@@ -128,6 +128,12 @@ void Registry::Update() {
 		// Clear all the component signatures for this entity that was just removed
 		entityComponentSignatures[entity.GetId()].reset();
 
+		// Remove the entity from the component pools
+		for (auto pool: componentPools )
+		{
+			pool->RemoveEntityFromPool(entity.GetId());
+		}
+
 		// Make the entity id available to be reused
 		freeIds.push_back(entity.GetId());
 
@@ -172,6 +178,10 @@ void Registry::GroupEntity(Entity entity, const std::string& group) {
 }
 
 bool Registry::EntityBelongsToGroup(Entity entity, const std::string& group) const {
+	if (entitiesPerGroup.find(group) == entitiesPerGroup.end())
+	{
+		return false;
+	}
 	auto groupEntities = entitiesPerGroup.at(group);
 	return groupEntities.find(entity.GetId()) != groupEntities.end();
 }
