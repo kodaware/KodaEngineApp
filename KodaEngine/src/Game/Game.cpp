@@ -10,6 +10,7 @@
 #include "../Components/CameraFollowComponent.h"
 #include "../Components/ProjectileEmitterComponent.h"
 #include "../Components/HealthComponent.h"
+#include "../Components/TextLabelComponent.h"
 #include "../Systems/MovementSystem.h"
 #include "../Systems/RenderSystem.h"
 #include "../Systems/AnimationSystem.h"
@@ -20,6 +21,7 @@
 #include "../Systems/KeyboardControlSystem.h"
 #include "../Systems/CameraMovementSystem.h"
 #include "../Systems/ProjectileLifecycleSystem.h"
+#include "../Systems/RenderTextSystem.h"
 #include <SDL.h>
 #include <SDL_image.h>
 #include <glm/glm.hpp>
@@ -50,6 +52,13 @@ void Game::Initialize() {
 		return;
 	}
 	
+	// Initialize SDL Fonts
+	if (TTF_Init() != 0)
+	{
+		Logger::Err("Error initializing SDL TTF.");
+		return;
+	}
+
 	// Create a new window
 	//_window = SDL_CreateWindow("KodaEngine", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 800, 600, SDL_WINDOW_BORDERLESS);	
 	SDL_DisplayMode displayMode;
@@ -142,6 +151,7 @@ void Game::LoadLevel(int level) {
 	registry->AddSystem<CameraMovementSystem>();
 	registry->AddSystem<ProjectileEmitSystem>();
 	registry->AddSystem<ProjectileLifecycleSystem>();
+	registry->AddSystem<RenderTextSystem>();
 
 	// Add assets to the asset store
 	assetManager->AddTexture(_renderer, "tank-image", "./assets/images/tank-panther-right.png");
@@ -150,6 +160,7 @@ void Game::LoadLevel(int level) {
 	assetManager->AddTexture(_renderer, "radar-image", "./assets/images/radar.png");
 	assetManager->AddTexture(_renderer, "tilemap-image", "./assets/tilemaps/jungle.png");
 	assetManager->AddTexture(_renderer, "bullet-image", "./assets/images/bullet.png");
+	assetManager->AddFont("charriot-font", "./assets/fonts/charriot.ttf", 20);
 
 	// Load the tilemap
 	int tileSize = 32;
@@ -193,7 +204,7 @@ void Game::LoadLevel(int level) {
 	// Create entities and add components to them
 	Entity heli = registry->CreateEntity();	
 	heli.Tag("player");
-	heli.AddComponent<TransformComponent>(glm::vec2(100.0, 100.0), glm::vec2(1.0, 1.0), 0.0);
+	heli.AddComponent<TransformComponent>(glm::vec2(240.0, 110.0), glm::vec2(1.0, 1.0), 0.0);
 	heli.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
 	heli.AddComponent<SpriteComponent>("heli-image", 32, 32, 1);
 	heli.AddComponent<AnimationComponent>(2, 10, true);
@@ -211,7 +222,7 @@ void Game::LoadLevel(int level) {
 
 	Entity tank = registry->CreateEntity();
 	tank.Group("enemies");
-	tank.AddComponent<TransformComponent>(glm::vec2(400.0, 10.0), glm::vec2(1.0, 1.0), 0.0);
+	tank.AddComponent<TransformComponent>(glm::vec2(500.0, 500.0), glm::vec2(1.0, 1.0), 0.0);
 	tank.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
 	tank.AddComponent<SpriteComponent>("tank-image", 32, 32, 2);
 	tank.AddComponent<BoxColliderComponent>(32, 32);
@@ -220,12 +231,16 @@ void Game::LoadLevel(int level) {
 
 	Entity truck = registry->CreateEntity();
 	truck.Group("enemies");
-	truck.AddComponent<TransformComponent>(glm::vec2(10.0, 10.0), glm::vec2(1.0, 1.0), 0.0);
+	truck.AddComponent<TransformComponent>(glm::vec2(120.0, 500.0), glm::vec2(1.0, 1.0), 0.0);
 	truck.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
 	truck.AddComponent<SpriteComponent>("truck-image", 32, 32, 1);
 	truck.AddComponent<BoxColliderComponent>(32, 32);
 	truck.AddComponent<ProjectileEmitterComponent>(glm::vec2(0.0, 100.0), 2000, 5000, 10, false);
 	truck.AddComponent<HealthComponent>(100);
+
+	Entity label = registry->CreateEntity();
+	SDL_Color white = { 255, 255, 255, 255 };
+	label.AddComponent<TextLabelComponent>(glm::vec2(_windowWidth / 2 - 40, 10), "TIGER HELI 2.0", "charriot-font", white, true);
 }
 
 void Game::Setup() {
@@ -274,6 +289,7 @@ void Game::Render() {
 
 	// Invoke all the systems that need to update
 	registry->GetSystem<RenderSystem>().Update(_renderer, assetManager, camera);
+	registry->GetSystem<RenderTextSystem>().Update(_renderer, assetManager, camera);
 	if (_isDebug)
 	{
 		registry->GetSystem<RenderColliderSystem>().Update(_renderer, camera);
