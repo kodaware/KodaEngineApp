@@ -22,6 +22,7 @@
 #include "../Systems/CameraMovementSystem.h"
 #include "../Systems/ProjectileLifecycleSystem.h"
 #include "../Systems/RenderTextSystem.h"
+#include "../Systems/RenderHealthBarSystem.h"
 #include <SDL.h>
 #include <SDL_image.h>
 #include <glm/glm.hpp>
@@ -152,6 +153,7 @@ void Game::LoadLevel(int level) {
 	registry->AddSystem<ProjectileEmitSystem>();
 	registry->AddSystem<ProjectileLifecycleSystem>();
 	registry->AddSystem<RenderTextSystem>();
+	registry->AddSystem<RenderHealthBarSystem>();
 
 	// Add assets to the asset store
 	assetManager->AddTexture(_renderer, "tank-image", "./assets/images/tank-panther-right.png");
@@ -161,6 +163,8 @@ void Game::LoadLevel(int level) {
 	assetManager->AddTexture(_renderer, "tilemap-image", "./assets/tilemaps/jungle.png");
 	assetManager->AddTexture(_renderer, "bullet-image", "./assets/images/bullet.png");
 	assetManager->AddFont("charriot-font", "./assets/fonts/charriot.ttf", 20);
+	assetManager->AddFont("pico8-font-5", "./assets/fonts/pico8.ttf", 5);
+	assetManager->AddFont("pico8-font-10", "./assets/fonts/pico8.ttf", 10);
 
 	// Load the tilemap
 	int tileSize = 32;
@@ -290,6 +294,7 @@ void Game::Render() {
 	// Invoke all the systems that need to update
 	registry->GetSystem<RenderSystem>().Update(_renderer, assetManager, camera);
 	registry->GetSystem<RenderTextSystem>().Update(_renderer, assetManager, camera);
+	registry->GetSystem<RenderHealthBarSystem>().Update(_renderer, assetManager, camera);
 	if (_isDebug)
 	{
 		registry->GetSystem<RenderColliderSystem>().Update(_renderer, camera);
