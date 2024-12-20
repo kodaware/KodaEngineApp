@@ -26,6 +26,9 @@
 #include <SDL.h>
 #include <SDL_image.h>
 #include <glm/glm.hpp>
+#include <imgui/imgui.h>
+#include <imgui/imgui_sdl.h>
+#include <imgui/imgui_impl_sdl.h>	
 #include <iostream>
 #include <fstream>
 
@@ -92,6 +95,10 @@ void Game::Initialize() {
 	SDL_SetWindowFullscreen(_window, SDL_WINDOW_FULLSCREEN);
 	//SDL_SetWindowFullscreen(_window, SDL_WINDOW_FULLSCREEN_DESKTOP);
 
+	// Initialize the ImGui context
+	ImGui::CreateContext();
+	ImGuiSDL::Initialize(_renderer, _windowWidth, _windowHeight);
+
 	// Initialize the camera view with the entire screen area
 	camera.x = 0;
 	camera.y = 0;
@@ -115,6 +122,16 @@ void Game::ProcessInput() {
 	SDL_Event sdlEvent;
 	// passes in a reference(&) to sdlEvent instead of entire event struct
 	while (SDL_PollEvent(&sdlEvent)) {
+		// ImGui SDL input
+		ImGui_ImplSDL2_ProcessEvent(&sdlEvent);
+		ImGuiIO& io = ImGui::GetIO();
+		int mouseX, mouseY;
+		const int buttons = SDL_GetMouseState(&mouseX, &mouseY);
+		io.MousePos = ImVec2(mouseX, mouseY);
+		io.MouseDown[0] = buttons & SDL_BUTTON(SDL_BUTTON_LEFT);
+		io.MouseDown[1] = buttons & SDL_BUTTON(SDL_BUTTON_RIGHT);
+
+		// Handle core SDL events (close window, key pressed, etc...)
 		switch (sdlEvent.type)
 		{
 			case SDL_QUIT:
@@ -295,9 +312,15 @@ void Game::Render() {
 	registry->GetSystem<RenderSystem>().Update(_renderer, assetManager, camera);
 	registry->GetSystem<RenderTextSystem>().Update(_renderer, assetManager, camera);
 	registry->GetSystem<RenderHealthBarSystem>().Update(_renderer, assetManager, camera);
+	// If we are in Debug mode
 	if (_isDebug)
 	{
 		registry->GetSystem<RenderColliderSystem>().Update(_renderer, camera);
+
+		ImGui::NewFrame();
+		ImGui::ShowDemoWindow();
+		ImGui::Render();
+		ImGuiSDL::Render(ImGui::GetDrawData());
 	}
 
 	// TODO: Render all game objects...
@@ -311,6 +334,8 @@ void Game::Render() {
 }
 
 void Game::Destroy() {
+	ImGuiSDL::Deinitialize();
+	ImGui::DestroyContext();
 	// Destroy the renderer
 	SDL_DestroyRenderer(_renderer);
 	// Destroy the window
