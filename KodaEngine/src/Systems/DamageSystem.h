@@ -15,10 +15,10 @@ class DamageSystem : public System
 		}
 
 		void SubscribeToEvents(std::unique_ptr<EventBus>& eventBus) {
-			eventBus->SubscribeToEvent<CollisionEvent>(this, &DamageSystem::onCollision);
+			eventBus->SubscribeToEvent<CollisionEvent>(this, &DamageSystem::OnCollision);
 		}
 
-		void onCollision(CollisionEvent& event) {
+		void OnCollision(CollisionEvent& event) {
 			Entity a = event.a;
 			Entity b = event.b;
 			Logger::Log("The Damage system received an event collision between entities " + std::to_string(a.GetId()) + " and " + std::to_string(b.GetId()));

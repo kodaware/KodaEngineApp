@@ -23,6 +23,7 @@
 #include "../Systems/ProjectileLifecycleSystem.h"
 #include "../Systems/RenderTextSystem.h"
 #include "../Systems/RenderHealthBarSystem.h"
+#include "../Systems/RenderGUISystem.h"
 #include <SDL.h>
 #include <SDL_image.h>
 #include <glm/glm.hpp>
@@ -171,10 +172,12 @@ void Game::LoadLevel(int level) {
 	registry->AddSystem<ProjectileLifecycleSystem>();
 	registry->AddSystem<RenderTextSystem>();
 	registry->AddSystem<RenderHealthBarSystem>();
+	registry->AddSystem<RenderGUISystem>();
 
 	// Add assets to the asset store
 	assetManager->AddTexture(_renderer, "tank-image", "./assets/images/tank-panther-right.png");
 	assetManager->AddTexture(_renderer, "truck-image", "./assets/images/truck-ford-right.png");
+	assetManager->AddTexture(_renderer, "tree-image", "./assets/images/tree.png");
 	assetManager->AddTexture(_renderer, "heli-image", "./assets/images/chopper-spritesheet.png");
 	assetManager->AddTexture(_renderer, "radar-image", "./assets/images/radar.png");
 	assetManager->AddTexture(_renderer, "tilemap-image", "./assets/tilemaps/jungle.png");
@@ -244,10 +247,10 @@ void Game::LoadLevel(int level) {
 	Entity tank = registry->CreateEntity();
 	tank.Group("enemies");
 	tank.AddComponent<TransformComponent>(glm::vec2(500.0, 500.0), glm::vec2(1.0, 1.0), 0.0);
-	tank.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
+	tank.AddComponent<RigidBodyComponent>(glm::vec2(20.0, 0.0));
 	tank.AddComponent<SpriteComponent>("tank-image", 32, 32, 2);
 	tank.AddComponent<BoxColliderComponent>(32, 32);
-	tank.AddComponent<ProjectileEmitterComponent>(glm::vec2(100.0, 0.0), 5000, 3000, 10, false);
+	//tank.AddComponent<ProjectileEmitterComponent>(glm::vec2(100.0, 0.0), 5000, 3000, 10, false);
 	tank.AddComponent<HealthComponent>(100);
 
 	Entity truck = registry->CreateEntity();
@@ -258,6 +261,18 @@ void Game::LoadLevel(int level) {
 	truck.AddComponent<BoxColliderComponent>(32, 32);
 	truck.AddComponent<ProjectileEmitterComponent>(glm::vec2(0.0, 100.0), 2000, 5000, 10, false);
 	truck.AddComponent<HealthComponent>(100);
+
+	Entity treeA = registry->CreateEntity();
+	treeA.Group("obstacles");
+	treeA.AddComponent<TransformComponent>(glm::vec2(600.0, 495.0), glm::vec2(1.0, 1.0), 0.0);	
+	treeA.AddComponent<SpriteComponent>("tree-image", 16, 32, 2);
+	treeA.AddComponent<BoxColliderComponent>(16, 32);
+
+	Entity treeB = registry->CreateEntity();
+	treeB.Group("obstacles");
+	treeB.AddComponent<TransformComponent>(glm::vec2(400.0, 495.0), glm::vec2(1.0, 1.0), 0.0);	
+	treeB.AddComponent<SpriteComponent>("tree-image", 16, 32, 2);
+	treeB.AddComponent<BoxColliderComponent>(16, 32);
 
 	Entity label = registry->CreateEntity();
 	SDL_Color white = { 255, 255, 255, 255 };
@@ -288,6 +303,7 @@ void Game::Update() {
 	eventBus->Reset();
 
 	// Perform the subscription of the events for all systems
+	registry->GetSystem<MovementSystem>().SubscribeToEvents(eventBus);
 	registry->GetSystem<DamageSystem>().SubscribeToEvents(eventBus);
 	registry->GetSystem<KeyboardControlSystem>().SubscribeToEvents(eventBus);
 	registry->GetSystem<ProjectileEmitSystem>().SubscribeToEvents(eventBus);
@@ -317,10 +333,11 @@ void Game::Render() {
 	{
 		registry->GetSystem<RenderColliderSystem>().Update(_renderer, camera);
 
-		ImGui::NewFrame();
+		/*ImGui::NewFrame();
 		ImGui::ShowDemoWindow();
 		ImGui::Render();
-		ImGuiSDL::Render(ImGui::GetDrawData());
+		ImGuiSDL::Render(ImGui::GetDrawData());*/
+		registry->GetSystem<RenderGUISystem>().Update(registry, camera);
 	}
 
 	// TODO: Render all game objects...
