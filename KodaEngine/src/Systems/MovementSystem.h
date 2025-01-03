@@ -85,17 +85,27 @@ class MovementSystem : public System
 					transform.position.y = transform.position.y > Game::mapHeight - paddingBottom ? Game::mapHeight - paddingBottom : transform.position.y;
 				}
 
-				// Kill all entities that are outside the map boundaries
-				bool isEntityOutsideMap = (
+				// OUTDATED - Kill all entities that are outside the map boundaries
+				/*bool isEntityOutsideMap = (
 					transform.position.x < 0 || 
 					transform.position.x > Game::mapWidth || 
 					transform.position.y < 0 || 
 					transform.position.y > Game::mapHeight
-				);
+				);*/
+				
+				// Check if entity is outside the map boundaries (with a 100 pixels forgiving margin)
+				int margin = 100;
+				bool isEntityOutsideMap = (
+					transform.position.x < -margin ||
+					transform.position.x > Game::mapWidth + margin ||
+					transform.position.y < -margin ||
+					transform.position.y > Game::mapHeight + margin
+					);
+				// Kill all entities that move outside the map boundaries
 				if (isEntityOutsideMap && !entity.HasTag("player"))
 				{
 					entity.Kill();
-				}
+				}				
 			}
 		};
 };
