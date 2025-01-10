@@ -27,7 +27,7 @@ class ProjectileEmitSystem : public System {
 			if (event.symbol == SDLK_SPACE) {
 				for (auto entity : GetSystemEntities()) {
 					// Check if the entity has a camera follow component, if so, that is the main player entity
-					if (entity.HasComponent<CameraFollowComponent>()) {
+					if (entity.HasTag("player")) {
 						const auto projectileEmitter = entity.GetComponent<ProjectileEmitterComponent>();
 						const auto transform = entity.GetComponent<TransformComponent>();
 						const auto rigidbody = entity.GetComponent<RigidBodyComponent>();
@@ -56,7 +56,7 @@ class ProjectileEmitSystem : public System {
 						projectile.Group("projectiles");
 						projectile.AddComponent<TransformComponent>(projectilePosition, glm::vec2(1.0, 1.0), 0.0);
 						projectile.AddComponent<RigidBodyComponent>(projectileVelocity);
-						projectile.AddComponent<SpriteComponent>("bullet-image", 4, 4, 4);
+						projectile.AddComponent<SpriteComponent>("bullet-texture", 4, 4, 4);
 						projectile.AddComponent<BoxColliderComponent>(4, 4);
 						projectile.AddComponent<ProjectileComponent>(projectileEmitter.isFriendly, projectileEmitter.hitPercentDamage, projectileEmitter.projectileDuration);
 					}
@@ -95,7 +95,7 @@ class ProjectileEmitSystem : public System {
 					projectile.Group("projectiles");
 					projectile.AddComponent<TransformComponent>(projectilePosition, glm::vec2(1.0, 1.0), 0.0);
 					projectile.AddComponent<RigidBodyComponent>(projectileEmitter.projectileVelocity);
-					projectile.AddComponent<SpriteComponent>("bullet-image", 4, 4, 4);
+					projectile.AddComponent<SpriteComponent>("bullet-texture", 4, 4, 4);
 					projectile.AddComponent<BoxColliderComponent>(4, 4);
 					projectile.AddComponent<ProjectileComponent>(projectileEmitter.isFriendly, projectileEmitter.hitPercentDamage, projectileEmitter.projectileDuration);
 

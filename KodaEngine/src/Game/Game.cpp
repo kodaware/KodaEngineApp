@@ -1,16 +1,7 @@
 #include "Game.h"
 #include "../Logger/Logger.h"
+#include "./LevelLoader.h"
 #include "../ECS/ECS.h"
-#include "../Components/TransformComponent.h"
-#include "../Components/RigidBodyComponent.h"
-#include "../Components/SpriteComponent.h"
-#include "../Components/AnimationComponent.h"
-#include "../Components/BoxColliderComponent.h"
-#include "../Components/KeyboardControlledComponent.h"
-#include "../Components/CameraFollowComponent.h"
-#include "../Components/ProjectileEmitterComponent.h"
-#include "../Components/HealthComponent.h"
-#include "../Components/TextLabelComponent.h"
 #include "../Systems/MovementSystem.h"
 #include "../Systems/RenderSystem.h"
 #include "../Systems/AnimationSystem.h"
@@ -31,7 +22,6 @@
 #include <imgui/imgui_sdl.h>
 #include <imgui/imgui_impl_sdl.h>	
 #include <iostream>
-#include <fstream>
 
 int Game::_windowWidth;
 int Game::_windowHeight;
@@ -158,7 +148,7 @@ void Game::ProcessInput() {
 
 }
 
-void Game::LoadLevel(int level) {
+void Game::Setup() {
 	// Add the systems that need to be processed in our game
 	registry->AddSystem<MovementSystem>();
 	registry->AddSystem<RenderSystem>();
@@ -174,113 +164,11 @@ void Game::LoadLevel(int level) {
 	registry->AddSystem<RenderHealthBarSystem>();
 	registry->AddSystem<RenderGUISystem>();
 
-	// Add assets to the asset store
-	assetManager->AddTexture(_renderer, "tank-image", "./assets/images/tank-panther-right.png");
-	assetManager->AddTexture(_renderer, "truck-image", "./assets/images/truck-ford-right.png");
-	assetManager->AddTexture(_renderer, "tree-image", "./assets/images/tree.png");
-	assetManager->AddTexture(_renderer, "heli-image", "./assets/images/chopper-spritesheet.png");
-	assetManager->AddTexture(_renderer, "radar-image", "./assets/images/radar.png");
-	assetManager->AddTexture(_renderer, "tilemap-image", "./assets/tilemaps/jungle.png");
-	assetManager->AddTexture(_renderer, "bullet-image", "./assets/images/bullet.png");
-	assetManager->AddFont("charriot-font", "./assets/fonts/charriot.ttf", 20);
-	assetManager->AddFont("pico8-font-5", "./assets/fonts/pico8.ttf", 5);
-	assetManager->AddFont("pico8-font-10", "./assets/fonts/pico8.ttf", 10);
-
-	// Load the tilemap
-	int tileSize = 32;
-	double tileScale = 2.0;
-	int mapNumCols = 25;
-	int mapNumRows = 20;
-	// Open the file
-	std::fstream mapFile;
-	mapFile.open("./assets/tilemaps/jungle.map");
-	// Loop through the file rows and columns to create the tilemap
-	// Goto the next row
-	for (int y = 0; y < mapNumRows; y++)
-	{
-		// Goto the next column in the row
-		for (int x = 0; x < mapNumCols; x++)
-		{
-			// move to the next character in the file
-			char ch;
-			mapFile.get(ch);
-			// read the first digit of the character
-			int srcRectY = std::atoi(&ch) * tileSize;
-			mapFile.get(ch);
-			// read the second digit of the character
-			int srcRectX = std::atoi(&ch) * tileSize;
-			// skips the comma between the two numbers
-			mapFile.ignore(); 
-
-			// For each tile read, create a new entity and add the necessary components
-			Entity tile = registry->CreateEntity();
-			tile.Group("tiles");
-			tile.AddComponent<TransformComponent>(glm::vec2(x * tileScale * tileSize, y * tileScale * tileSize), glm::vec2(tileScale, tileScale), 0.0);
-			tile.AddComponent<SpriteComponent>("tilemap-image", tileSize, tileSize, 0, false, srcRectX, srcRectY);
-		}
-	}
-	mapFile.close();
-
-	// Set the map width and height
-	mapWidth = mapNumCols * tileSize * tileScale;
-	mapHeight = mapNumRows * tileSize * tileScale;
-
-	// Create entities and add components to them
-	Entity heli = registry->CreateEntity();	
-	heli.Tag("player");
-	heli.AddComponent<TransformComponent>(glm::vec2(240.0, 110.0), glm::vec2(1.0, 1.0), 0.0);
-	heli.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
-	heli.AddComponent<SpriteComponent>("heli-image", 32, 32, 1);
-	heli.AddComponent<AnimationComponent>(2, 10, true);
-	heli.AddComponent<BoxColliderComponent>(32, 32);
-	heli.AddComponent<KeyboardControlledComponent>(glm::vec2(0, -80), glm::vec2(80, 0), glm::vec2(0, 80), glm::vec2(-80, 0));
-	heli.AddComponent<CameraFollowComponent>();
-	heli.AddComponent<HealthComponent>(100);
-	heli.AddComponent<ProjectileEmitterComponent>(glm::vec2(150.0, 150.0), 0, 10000, 10, true);
-
-	Entity radar = registry->CreateEntity();
-	radar.AddComponent<TransformComponent>(glm::vec2(_windowWidth - 74, 10.0), glm::vec2(1.0, 1.0), 0.0);
-	radar.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
-	radar.AddComponent<SpriteComponent>("radar-image", 64, 64, 2, true);
-	radar.AddComponent<AnimationComponent>(8, 5, true);
-
-	Entity tank = registry->CreateEntity();
-	tank.Group("enemies");
-	tank.AddComponent<TransformComponent>(glm::vec2(500.0, 500.0), glm::vec2(1.0, 1.0), 0.0);
-	tank.AddComponent<RigidBodyComponent>(glm::vec2(20.0, 0.0));
-	tank.AddComponent<SpriteComponent>("tank-image", 32, 32, 2);
-	tank.AddComponent<BoxColliderComponent>(32, 32);
-	//tank.AddComponent<ProjectileEmitterComponent>(glm::vec2(100.0, 0.0), 5000, 3000, 10, false);
-	tank.AddComponent<HealthComponent>(100);
-
-	Entity truck = registry->CreateEntity();
-	truck.Group("enemies");
-	truck.AddComponent<TransformComponent>(glm::vec2(120.0, 500.0), glm::vec2(1.0, 1.0), 0.0);
-	truck.AddComponent<RigidBodyComponent>(glm::vec2(0.0, 0.0));
-	truck.AddComponent<SpriteComponent>("truck-image", 32, 32, 1);
-	truck.AddComponent<BoxColliderComponent>(32, 32);
-	truck.AddComponent<ProjectileEmitterComponent>(glm::vec2(0.0, 100.0), 2000, 5000, 10, false);
-	truck.AddComponent<HealthComponent>(100);
-
-	Entity treeA = registry->CreateEntity();
-	treeA.Group("obstacles");
-	treeA.AddComponent<TransformComponent>(glm::vec2(600.0, 495.0), glm::vec2(1.0, 1.0), 0.0);	
-	treeA.AddComponent<SpriteComponent>("tree-image", 16, 32, 2);
-	treeA.AddComponent<BoxColliderComponent>(16, 32);
-
-	Entity treeB = registry->CreateEntity();
-	treeB.Group("obstacles");
-	treeB.AddComponent<TransformComponent>(glm::vec2(400.0, 495.0), glm::vec2(1.0, 1.0), 0.0);	
-	treeB.AddComponent<SpriteComponent>("tree-image", 16, 32, 2);
-	treeB.AddComponent<BoxColliderComponent>(16, 32);
-
-	Entity label = registry->CreateEntity();
-	SDL_Color white = { 255, 255, 255, 255 };
-	label.AddComponent<TextLabelComponent>(glm::vec2(_windowWidth / 2 - 40, 10), "TIGER HELI 2.0", "charriot-font", white, true);
-}
-
-void Game::Setup() {
-	LoadLevel(1);
+	// Load the first level
+	LevelLoader loader;	
+	lua.open_libraries(sol::lib::base, sol::lib::math);
+	loader.LoadLevel(lua, registry, assetManager, _renderer, 1);
+	//loader.LoadLevelOld(registry, assetManager, _renderer, 1);
 }
 
 void Game::Update() {
