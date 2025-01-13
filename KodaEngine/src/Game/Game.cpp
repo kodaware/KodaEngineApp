@@ -15,6 +15,7 @@
 #include "../Systems/RenderTextSystem.h"
 #include "../Systems/RenderHealthBarSystem.h"
 #include "../Systems/RenderGUISystem.h"
+#include "../Systems/ScriptSystem.h"
 #include <SDL.h>
 #include <SDL_image.h>
 #include <glm/glm.hpp>
@@ -163,10 +164,14 @@ void Game::Setup() {
 	registry->AddSystem<RenderTextSystem>();
 	registry->AddSystem<RenderHealthBarSystem>();
 	registry->AddSystem<RenderGUISystem>();
+	registry->AddSystem<ScriptSystem>();
+
+	// Create the bindings between C++ and Lua
+	registry->GetSystem<ScriptSystem>().CreateLuaBindings(lua);
 
 	// Load the first level
 	LevelLoader loader;	
-	lua.open_libraries(sol::lib::base, sol::lib::math);
+	lua.open_libraries(sol::lib::base, sol::lib::math, sol::lib::os);
 	loader.LoadLevel(lua, registry, assetManager, _renderer, 1);
 	//loader.LoadLevelOld(registry, assetManager, _renderer, 1);
 }
@@ -206,6 +211,7 @@ void Game::Update() {
 	registry->GetSystem<ProjectileEmitSystem>().Update(registry);
 	registry->GetSystem<CameraMovementSystem>().Update(camera);
 	registry->GetSystem<ProjectileLifecycleSystem>().Update();
+	registry->GetSystem<ScriptSystem>().Update(deltaTime, SDL_GetTicks());
 }
 
 void Game::Render() {

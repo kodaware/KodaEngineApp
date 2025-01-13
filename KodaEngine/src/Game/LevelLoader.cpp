@@ -10,6 +10,7 @@
 #include "../Components/ProjectileEmitterComponent.h"
 #include "../Components/HealthComponent.h"
 #include "../Components/TextLabelComponent.h"
+#include "../Components/ScriptComponent.h"
 #include <fstream>
 #include <string>
 #include <sol/sol.hpp>
@@ -152,8 +153,8 @@ void LevelLoader::LoadLevel(sol::state& lua, const std::unique_ptr<Registry>& re
 			{
 				newEntity.AddComponent<RigidBodyComponent>(
 					glm::vec2(
-						entity["components"]["rigid_body"]["velocity"]["x"].get_or(0.0),
-						entity["components"]["rigid_body"]["velocity"]["y"].get_or(0.0)
+						entity["components"]["rigidbody"]["velocity"]["x"].get_or(0.0),
+						entity["components"]["rigidbody"]["velocity"]["y"].get_or(0.0)
 					)
 				);
 			}
@@ -251,6 +252,16 @@ void LevelLoader::LoadLevel(sol::state& lua, const std::unique_ptr<Registry>& re
 						entity["components"]["keyboard_controller"]["left_velocity"]["y"]
 					)
 				);
+			}
+
+			// Script 
+			sol::optional<sol::table> script = entity["components"]["on_update_script"];
+			// process if the entry exists in the Lua table
+			if (script != sol::nullopt)
+			{
+				// get function from inside Lua table
+				sol::function func = entity["components"]["on_update_script"][0];
+				newEntity.AddComponent<ScriptComponent>(func);
 			}
 		}
 		i++;
